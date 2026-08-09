@@ -260,3 +260,68 @@ button:hover {
     border-radius: 18px;
   }
 }
+
+/* Top-right compact buttons (auth/admin/view) */
+#authBtn, #adminLoginBtn, #viewToggleBtn {
+  position: absolute !important;
+  top: 12px !important;
+  padding: 6px 8px !important;
+  border-radius: 8px !important;
+  font-size: 0.85rem !important;
+  line-height: 1 !important;
+  min-width: 44px;
+  height: auto !important;
+}
+
+/* Position offsets so buttons stack to the right */
+#authBtn { right: 16px !important; background: #ef4444 !important; }
+#adminLoginBtn { right: 96px !important; background: #111827 !important; color: white !important; }
+#viewToggleBtn { right: 176px !important; background: #fde68a !important; color: #92400e !important; }
+
+/* CSV actions layout and styling */
+.csv-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  margin: 12px 0;
+}
+
+#exportCsv, #importBtn {
+  width: auto;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: #10b981;
+  color: #fff;
+  border: none;
+}
+
+#importBtn { background: #2563eb; }
+
+#exportCsv:hover, #importBtn:hover { filter: brightness(0.95); }
+
+#importFile { display: none; }
+
+/* Responsive: stack controls and revert top-right positioning on small screens */
+@media (max-width: 840px) {
+  #authBtn, #adminLoginBtn, #viewToggleBtn {
+    position: static !important;
+    margin-left: 6px;
+    padding: 8px 10px !important;
+    font-size: 0.95rem !important;
+  }
+  .csv-actions { justify-content: flex-start; }
+}
+
+/* Small visual polish for panels and header */
+.panel {
+  border: none;
+  background: linear-gradient(180deg, #ffffff, #fbfdff);
+}
+
+header {
+  background: linear-gradient(90deg, #2563eb 0%, #4f46e5 100%);
+  box-shadow: 0 10px 30px rgba(37,99,235,0.12);
+}
+

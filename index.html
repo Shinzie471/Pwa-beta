@@ -31,8 +31,8 @@
         <button id="updateButton" style="display:none;">Update App</button>
         <span id="remoteBadge" class="status-pill" style="display:none;background:#fffbeb;color:#92400e;">New remote</span>
         <button id="authBtn" style="position:absolute;top:16px;right:16px;background:#ef4444;color:white;border-radius:12px;padding:10px 14px;border:none;">Sign out</button>
-        <button id="adminLoginBtn" style="background:#f3f4f6;color:#111827;border-radius:12px;padding:10px 12px;border:none;margin-left:6px;">Admin login</button>
-        <button id="viewToggleBtn" style="display:none;background:#fde68a;color:#92400e;border-radius:12px;padding:8px 10px;border:none;margin-left:6px;">View only: Off</button>
+        <button id="adminLoginBtn">Admin login</button>
+        <button id="viewToggleBtn" style="display:none;">View only: Off</button>
         <span id="userDisplay" style="color:white;margin-left:6px;"></span>
         <span id="syncStatus" class="status-pill" style="background:rgba(255,255,255,0.15);color:white;">Sync: local</span>
         <a id="buyListBtn" href="buy.html" style="display:inline-flex;background:#10b981;color:white;border-radius:12px;padding:8px 12px;text-decoration:none;margin-left:6px;">To buy</a>
@@ -72,10 +72,10 @@
           Show only low-stock items
         </label>
       </div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;margin:12px 0;align-items:center;">
+      <div class="csv-actions">
         <button id="exportCsv">Export CSV</button>
         <label style="display:inline-flex;align-items:center;gap:8px;">
-          <input id="importFile" type="file" accept="text/csv" style="display:none">
+          <input id="importFile" type="file" accept="text/csv">
           <button id="importBtn" type="button">Import CSV</button>
         </label>
       </div>
