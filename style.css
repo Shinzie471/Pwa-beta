@@ -5,10 +5,21 @@ body {
   color: #1f2937;
 }
 
+/* Theme tokens for easy tuning */
+:root {
+  --primary-500: #2563eb;
+  --primary-600: #1d4ed8;
+  --accent-500: #10b981;
+  --muted-200: #e6eefc;
+  --panel-radius: 16px;
+  --panel-padding: 20px;
+  --control-radius: 10px;
+}
+
 header {
-  background: #2563eb;
+  background: linear-gradient(90deg, var(--primary-500) 0%, #4f46e5 100%);
   color: white;
-  padding: 32px 24px;
+  padding: 28px 20px;
   text-align: center;
 }
 
@@ -30,12 +41,12 @@ main {
 }
 
 .panel {
-  background: #ffffff;
-  border: 1px solid #e5e7eb;
-  border-radius: 20px;
-  box-shadow: 0 20px 50px rgba(15, 23, 42, 0.08);
-  margin-bottom: 24px;
-  padding: 24px;
+  background: linear-gradient(180deg, #ffffff, #fbfdff);
+  border: 1px solid #eef3ff;
+  border-radius: var(--panel-radius);
+  box-shadow: 0 14px 40px rgba(15, 23, 42, 0.06);
+  margin-bottom: 20px;
+  padding: var(--panel-padding);
 }
 
 .panel h2 {
@@ -76,11 +87,11 @@ input,
 select,
 button {
   width: 100%;
-  border: 1px solid #d1d5db;
-  border-radius: 12px;
-  padding: 14px 16px;
+  border: 1px solid #dbeafe;
+  border-radius: var(--control-radius);
+  padding: 12px 14px;
   font-size: 1rem;
-  color: #111827;
+  color: #0f172a;
   background: white;
 }
 
@@ -93,20 +104,22 @@ button:focus {
 
 button {
   cursor: pointer;
-  background: #2563eb;
+  background: var(--primary-500);
   color: white;
   border: none;
-  transition: background 0.2s ease;
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+  box-shadow: 0 6px 18px rgba(37,99,235,0.08);
 }
 
 button:hover {
-  background: #1d4ed8;
+  transform: translateY(-1px);
+  background: var(--primary-600);
 }
 
 #installButton {
   display: none;
   max-width: 200px;
-  margin-top: 16px;
+  margin-top: 12px;
 }
 
 #searchRow {
@@ -156,20 +169,22 @@ button:hover {
 .action-group button {
   flex: 1 1 0;
   min-width: 0;
+  padding: 8px 10px;
+  border-radius: 8px;
 }
 
 .toast {
   position: fixed;
   right: 16px;
   bottom: 16px;
-  background: rgba(31, 41, 55, 0.95);
+  background: rgba(2, 6, 23, 0.88);
   color: white;
-  border-radius: 14px;
-  padding: 14px 18px;
-  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.18);
+  border-radius: 12px;
+  padding: 12px 16px;
+  box-shadow: 0 18px 50px rgba(2,6,23,0.18);
   opacity: 0;
-  transform: translateY(20px);
-  transition: opacity 0.25s ease, transform 0.25s ease;
+  transform: translateY(18px);
+  transition: opacity 0.22s ease, transform 0.22s ease;
 }
 
 .toast.show {
@@ -273,10 +288,10 @@ button:hover {
   height: auto !important;
 }
 
-/* Position offsets so buttons stack to the right */
-#authBtn { right: 16px !important; background: #ef4444 !important; }
-#adminLoginBtn { right: 96px !important; background: #111827 !important; color: white !important; }
-#viewToggleBtn { right: 176px !important; background: #fde68a !important; color: #92400e !important; }
+/* Position offsets so buttons stack to the right (refined spacing) */
+#authBtn { right: 12px !important; background: #ef4444 !important; }
+#adminLoginBtn { right: 80px !important; background: #0f172a !important; color: white !important; }
+#viewToggleBtn { right: 148px !important; background: #fcd34d !important; color: #92400e !important; }
 
 /* CSV actions layout and styling */
 .csv-actions {
@@ -292,12 +307,12 @@ button:hover {
   width: auto;
   padding: 8px 12px;
   border-radius: 10px;
-  background: #10b981;
+  background: var(--accent-500);
   color: #fff;
   border: none;
 }
 
-#importBtn { background: #2563eb; }
+#importBtn { background: var(--primary-500); }
 
 #exportCsv:hover, #importBtn:hover { filter: brightness(0.95); }
 
