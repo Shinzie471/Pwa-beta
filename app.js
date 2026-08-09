@@ -380,6 +380,8 @@ const renderInventory = () => {
   const searchText = searchInput.value.trim().toLowerCase();
   const showOnlyLowStock = lowStockFilter.checked;
   const filteredItems = items.filter((item) => {
+    // hide deleted (tombstoned) items from the UI
+    if (item.deleted) return false;
     const matchesSearch = item.name.toLowerCase().includes(searchText);
     return matchesSearch && (!showOnlyLowStock || isLowStock(item));
   });
@@ -407,8 +409,8 @@ const renderInventory = () => {
     `;
   }).join('');
 
-  totalItems.textContent = formatCount(items.length);
-  lowStockTotal.textContent = formatCount(items.filter(isLowStock).length);
+  totalItems.textContent = formatCount(items.filter(i => !i.deleted).length);
+  lowStockTotal.textContent = formatCount(items.filter(i => !i.deleted && isLowStock(i)).length);
 };
 
 const showToast = (message) => {
@@ -431,12 +433,15 @@ const updateItem = (id, modifier) => {
 };
 
 const removeItem = (id) => {
-  const removed = items.find(i => i.id === id);
-  items = items.filter((item) => item.id !== id);
+  // mark as deleted (tombstone) so removal can be propagated to other devices
+  const idx = items.findIndex(i => i.id === id);
+  if (idx === -1) return;
+  const removed = { ...items[idx], deleted: true, updatedAt: Date.now() };
+  items[idx] = removed;
   saveItems();
   renderInventory();
   showToast('Inventory item removed');
-  if (removed) logChange('remove', removed);
+  logChange('remove', removed);
   pushRemoteDebounced();
 };
 
@@ -770,7 +775,10 @@ function renderChangeLog() {
 
 function exportCsv() {
   const rows = [['name','quantity','threshold','notes','updatedAt']];
-  for (const it of items) rows.push([it.name, it.quantity, it.threshold, it.notes || '', it.updatedAt || '']);
+  for (const it of items) {
+    if (it.deleted) continue; // skip tombstoned items
+    rows.push([it.name, it.quantity, it.threshold, it.notes || '', it.updatedAt || '']);
+  }
   const csv = rows.map(r => r.map(v => '"' + String(v).replace(/"/g,'""') + '"').join(',')).join('\n');
   const blob = new Blob([csv], { type: 'text/csv' });
   const url = URL.createObjectURL(blob);
