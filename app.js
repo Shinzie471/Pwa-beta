@@ -33,11 +33,15 @@ const VIEWER_KEY = 'jdl-viewer-mode';
 const adminLoginBtn = document.getElementById('adminLoginBtn');
 const viewToggleBtn = document.getElementById('viewToggleBtn');
 
+const createId = () => (globalThis.crypto && typeof globalThis.crypto.randomUUID === 'function')
+  ? globalThis.crypto.randomUUID()
+  : `item-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+
 const defaultItems = [
-  { id: crypto.randomUUID(), name: 'Blue Denim Jeans', quantity: 4, threshold: 5 },
-  { id: crypto.randomUUID(), name: 'Cotton T-Shirts', quantity: 18, threshold: 10 },
-  { id: crypto.randomUUID(), name: 'Leather Belts', quantity: 2, threshold: 5 },
-  { id: crypto.randomUUID(), name: 'Sneaker Stock', quantity: 22, threshold: 15 }
+  { id: createId(), name: 'Blue Denim Jeans', sku: 'APP-001', category: 'Apparel', quantity: 4, threshold: 5 },
+  { id: createId(), name: 'Cotton T-Shirts', sku: 'APP-002', category: 'Apparel', quantity: 18, threshold: 10 },
+  { id: createId(), name: 'Leather Belts', sku: 'ACC-001', category: 'Accessories', quantity: 2, threshold: 5 },
+  { id: createId(), name: 'Sneaker Stock', sku: 'FTW-001', category: 'Footwear', quantity: 22, threshold: 15 }
 ];
 const configWarning = document.getElementById('configWarning');
 
@@ -372,45 +376,54 @@ const loadItems = () => {
   saveItems();
 };
 
-// Global low-stock rule: quantity below 10 considered low stock
-const LOW_STOCK_GLOBAL = 10;
-const isLowStock = (item) => (Number(item.quantity) < LOW_STOCK_GLOBAL);
+// A SKU is low when quantity reaches or falls below its configured reorder point.
+const isLowStock = (item) => Number(item.quantity) <= Number(item.threshold ?? 0);
+
+const escapeHtml = (value) => String(value ?? '').replace(/[&<>'"]/g, (char) => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', "'":"&#39;", '"':'&quot;' })[char]);
 
 const renderInventory = () => {
   const searchText = searchInput.value.trim().toLowerCase();
   const showOnlyLowStock = lowStockFilter.checked;
+  const sortSelect = document.getElementById('sortSelect');
+  const sortBy = sortSelect ? sortSelect.value : 'name';
   const filteredItems = items.filter((item) => {
-    // hide deleted (tombstoned) items from the UI
     if (item.deleted) return false;
-    const matchesSearch = item.name.toLowerCase().includes(searchText);
+    const matchesSearch = [item.name, item.sku, item.category]
+      .some((value) => String(value || '').toLowerCase().includes(searchText));
     return matchesSearch && (!showOnlyLowStock || isLowStock(item));
   });
 
-  inventoryBody.innerHTML = filteredItems.map((item) => {
-    const lowClass = isLowStock(item) ? 'low-stock' : '';
+  filteredItems.sort((a, b) => {
+    if (sortBy === 'quantity') return Number(a.quantity) - Number(b.quantity);
+    if (sortBy === 'updated') return Number(b.updatedAt || 0) - Number(a.updatedAt || 0);
+    return String(a.name || '').localeCompare(String(b.name || ''));
+  });
+
+  inventoryBody.innerHTML = filteredItems.length ? filteredItems.map((item) => {
+    const low = isLowStock(item);
     return `
       <tr>
-        <td>${item.name}</td>
-        <td>${formatCount(item.quantity)}</td>
-        <td>${formatCount(item.threshold)}</td>
-        <td>${formatDate(item.updatedAt)}</td>
-        <td class="${lowClass}">${isLowStock(item) ? 'Low stock' : 'OK'}</td>
-        <td>
-          ${viewerMode ? '<span style="color:#666;font-style:italic;">View only</span>' : `
+        <td><strong>${escapeHtml(item.name)}</strong><small>${escapeHtml(item.sku || 'No SKU')} · ${escapeHtml(item.category || 'Uncategorized')}</small></td>
+        <td><strong>${formatCount(Number(item.quantity) || 0)}</strong><small>units available</small></td>
+        <td>${formatCount(Number(item.threshold) || 0)}</td>
+        <td><span class="status-badge ${low ? 'low' : 'ok'}">${low ? 'Reorder' : 'In stock'}</span></td>
+        <td><small>${formatDate(item.updatedAt) || 'Not recorded'}</small></td>
+        <td class="actions-col">
+          ${viewerMode ? '<span style="color:#8b93a3;font-size:.78rem;">View only</span>' : `
           <div class="action-group">
-            <button type="button" data-action="decrease" data-id="${item.id}">-</button>
-            <button type="button" data-action="increase" data-id="${item.id}">+</button>
-            <button type="button" data-action="edit" data-id="${item.id}">Edit</button>
-            <button type="button" data-action="remove" data-id="${item.id}">Remove</button>
-          </div>
-          `}
+            <button type="button" data-action="decrease" data-id="${escapeHtml(item.id)}" title="Decrease stock" aria-label="Decrease ${escapeHtml(item.name)} stock">−</button>
+            <button type="button" data-action="increase" data-id="${escapeHtml(item.id)}" title="Increase stock" aria-label="Increase ${escapeHtml(item.name)} stock">＋</button>
+            <button type="button" class="edit-action" data-action="edit" data-id="${escapeHtml(item.id)}">Edit</button>
+            <button type="button" data-action="remove" data-id="${escapeHtml(item.id)}" title="Remove item" aria-label="Remove ${escapeHtml(item.name)}">×</button>
+          </div>`}
         </td>
       </tr>
     `;
-  }).join('');
+  }).join('') : '<tr><td colspan="6" style="text-align:center;color:#929aad;height:120px">No inventory matches this view.</td></tr>';
 
-  totalItems.textContent = formatCount(items.filter(i => !i.deleted).length);
-  lowStockTotal.textContent = formatCount(items.filter(i => !i.deleted && isLowStock(i)).length);
+  const activeItems = items.filter(i => !i.deleted);
+  totalItems.textContent = formatCount(activeItems.length);
+  lowStockTotal.textContent = formatCount(activeItems.filter(isLowStock).length);
 };
 
 const showToast = (message) => {
@@ -456,21 +469,25 @@ inventoryBody.addEventListener('click', (event) => {
   if (action === 'edit') editItem(id);
 });
 
-// Edit item inline via prompt dialogs (simple, cross-platform)
+// Edit item through an accessible modal-like prompt sequence with SKU/category support.
 function editItem(id) {
   const item = items.find(i => i.id === id);
   if (!item) return;
   const name = prompt('Item name:', item.name);
-  if (name === null) return; // cancelled
+  if (name === null) return;
+  const sku = prompt('SKU:', item.sku || '');
+  if (sku === null) return;
+  const category = prompt('Category:', item.category || '');
+  if (category === null) return;
   const quantityStr = prompt('Quantity:', String(item.quantity));
   if (quantityStr === null) return;
-  const thresholdStr = prompt('Low stock threshold:', String(item.threshold));
+  const thresholdStr = prompt('Reorder point:', String(item.threshold));
   if (thresholdStr === null) return;
   const notes = prompt('Notes (optional):', item.notes || '');
   if (notes === null) return;
-  const quantity = Number(quantityStr) || 0;
-  const threshold = Number(thresholdStr) || 0;
-  items = items.map(i => i.id === id ? { ...i, name: name.trim(), quantity, threshold, notes, updatedAt: Date.now() } : i);
+  const quantity = Math.max(0, Number(quantityStr) || 0);
+  const threshold = Math.max(0, Number(thresholdStr) || 0);
+  items = items.map(i => i.id === id ? { ...i, name: name.trim(), sku: sku.trim(), category: category.trim(), quantity, threshold, notes, updatedAt: Date.now() } : i);
   saveItems();
   renderInventory();
   pushRemoteDebounced();
@@ -481,17 +498,21 @@ function editItem(id) {
 form.addEventListener('submit', (event) => {
   event.preventDefault();
   const name = form.itemName.value.trim();
+  const sku = form.itemSku.value.trim();
+  const category = form.itemCategory.value.trim();
   const quantity = Number(form.itemQuantity.value);
   const threshold = Number(form.itemThreshold.value);
 
   if (!name || quantity < 0 || threshold < 0) {
-    showToast('Provide a valid item name, quantity, and threshold.');
+    showToast('Provide a valid item name, quantity, and reorder point.');
     return;
   }
 
   items.unshift({
-    id: crypto.randomUUID(),
+    id: createId(),
     name,
+    sku,
+    category,
     quantity,
     threshold,
     notes: '',
@@ -500,6 +521,8 @@ form.addEventListener('submit', (event) => {
 
   saveItems();
   form.reset();
+  form.itemQuantity.value = '0';
+  form.itemThreshold.value = '5';
   renderInventory();
   showToast('Item added to inventory');
   pushRemoteDebounced();
@@ -508,276 +531,43 @@ form.addEventListener('submit', (event) => {
 
 lowStockFilter.addEventListener('change', renderInventory);
 searchInput.addEventListener('input', renderInventory);
+const sortSelect = document.getElementById('sortSelect');
+if (sortSelect) sortSelect.addEventListener('change', renderInventory);
 
-window.addEventListener('online', () => {
-  onlineStatus.textContent = 'Online';
-  onlineStatus.classList.remove('offline');
-  onlineStatus.classList.add('online');
-  showToast('Back online');
-  // try to sync pending changes when we come back online
-  attemptFlushRemote();
-});
-
-window.addEventListener('offline', () => {
-  onlineStatus.textContent = 'Offline';
-  onlineStatus.classList.remove('online');
-  onlineStatus.classList.add('offline');
-  showToast('App is now offline');
-});
-
-window.addEventListener('beforeinstallprompt', (event) => {
-  event.preventDefault();
-  deferredPrompt = event;
-  installButton.style.display = 'inline-flex';
-});
-
-installButton.addEventListener('click', async () => {
-  if (!deferredPrompt) return;
-  deferredPrompt.prompt();
-  const result = await deferredPrompt.userChoice;
-  if (result.outcome === 'accepted') {
-    showToast('Install prompt accepted');
-  } else {
-    showToast('Install prompt dismissed');
-  }
-  deferredPrompt = null;
-  installButton.style.display = 'none';
-});
-
-// Open buy list page
-const buyListBtn = document.getElementById('buyListBtn');
-if (buyListBtn) buyListBtn.addEventListener('click', () => {
-  window.location.href = 'buy.html';
-});
-
-async function loadFirebaseConfig() {
-  try {
-    const resp = await fetch('sync-config.json', { cache: 'no-store' });
-    if (!resp.ok) return null;
-    const cfg = await resp.json();
-    if (!cfg || cfg.provider !== 'firebase' || !cfg.firebase || !isFirebaseConfigValid(cfg.firebase)) return null;
-    if (!window.firebase) return null;
-    if (!firebase.apps.length) {
-      firebase.initializeApp(cfg.firebase);
-    }
-    return cfg;
-  } catch (err) {
-    return null;
-  }
+function renderChangeLog() {
+  const container = document.getElementById('changeLog');
+  if (!container) return;
+  const log = loadLog();
+  container.innerHTML = log.slice(0,50).map(entry => `
+    <div class="log-entry">
+      <span class="log-dot"></span>
+      <div><strong>${escapeHtml(entry.action)}</strong> — ${escapeHtml(entry.name)} <span style="color:#929aad">(${formatCount(Number(entry.qty) || 0)})</span></div>
+      <time>${new Date(entry.ts).toLocaleString()}</time>
+    </div>
+  `).join('') || '<div style="color:#929aad;padding:20px 0;text-align:center">No recent changes</div>';
 }
 
-async function init() {
-  storeName.textContent = 'Retail Store Inventory';
-  onlineStatus.textContent = navigator.onLine ? 'Online' : 'Offline';
-  onlineStatus.classList.add(navigator.onLine ? 'online' : 'offline');
-  loadItems();
-  loadAdminState();
-  updateAuthButtonVisibility();
-  renderInventory();
-  renderChangeLog();
-  bindCsvHandlers();
-  registerServiceWorker();
-};
-
-async function startup() {
-  await initSync();
-  if (!(await ensureSignedInOrRedirect())) return;
-  await init();
-}
-
-// run pre-init check is handled after Firebase config/initialization
-
-// --- Auth gating ---------------------------------------------------------
-async function ensureSignedInOrRedirect() {
-  try {
-    const storedUser = localStorage.getItem('jdl-user');
-    const admin = localStorage.getItem('jdl-admin') === 'true';
-    if (storedUser || admin) return true;
-
-    // If Firebase is configured, wait for auth state persistence to resolve.
-    if (window.firebase && firebase.apps && firebase.apps.length > 0) {
-      const auth = firebase.auth();
-      const currentUser = auth.currentUser;
-      if (currentUser) {
-        localStorage.setItem('jdl-user', JSON.stringify({ type: 'google', email: currentUser.email || currentUser.uid }));
-        localStorage.setItem('jdl-uid', currentUser.uid);
-        updateAuthButtonVisibility();
-        return true;
-      }
-
-      return new Promise((resolve) => {
-        const timeout = setTimeout(() => {
-          unsubscribe();
-          window.location.href = 'login.html';
-          resolve(false);
-        }, 1500);
-        const unsubscribe = auth.onAuthStateChanged((user) => {
-          if (user) {
-            clearTimeout(timeout);
-            unsubscribe();
-            localStorage.setItem('jdl-user', JSON.stringify({ type: 'google', email: user.email || user.uid }));
-            localStorage.setItem('jdl-uid', user.uid);
-            updateAuthButtonVisibility();
-            resolve(true);
-          }
-        });
-      });
-    }
-
-    window.location.href = 'login.html';
-    return false;
-  } catch (e) {
-    window.location.href = 'login.html';
-    return false;
-  }
-}
-
-// --- Sync implementation -------------------------------------------------
-function getStoredUserMarker() {
-  try {
-    return JSON.parse(localStorage.getItem('jdl-user') || 'null');
-  } catch (e) {
-    return null;
-  }
-}
-
-function isFirebaseConfigValid(cfg) {
-  if (!cfg || typeof cfg !== 'object') return false;
-  const placeholders = ['YOUR_API_KEY', 'YOUR_PROJECT', 'SENDER_ID', 'APP_ID'];
-  return ['apiKey','authDomain','projectId','storageBucket','messagingSenderId','appId'].every((key) => {
-    const value = cfg[key];
-    return typeof value === 'string' && value.trim() && !placeholders.some((ph) => value.includes(ph));
-  });
-}
-
-function showConfigWarning() {
-  if (!configWarning) return;
-  configWarning.style.display = 'block';
-}
-
-function hideConfigWarning() {
-  if (!configWarning) return;
-  configWarning.style.display = 'none';
-}
-
-async function initSync() {
-  const cfg = await loadFirebaseConfig();
-  if (!cfg) {
-    syncStatus && (syncStatus.textContent = 'Sync: local');
-    showConfigWarning();
-    return;
-  }
-
-  hideConfigWarning();
-
-  try {
-    const db = firebase.firestore();
-    const storedUser = getStoredUserMarker();
-    if (storedUser && storedUser.type === 'admin') {
-      // Admin login uses a shared admin document if Firebase is configured.
-      remoteDocRef = db.collection('inventories').doc('admin');
-      remoteEnabled = true;
-      syncStatus && (syncStatus.textContent = 'Sync: admin');
-      subscribeRemoteDoc(remoteDocRef, 'Admin');
-    } else {
-      initAuth(db);
-      syncStatus && (syncStatus.textContent = 'Sync: auth');
-    }
-  } catch (err) {
-    console.warn('Firebase init failed', err);
-    syncStatus && (syncStatus.textContent = 'Sync: local');
-    remoteEnabled = false;
-  }
-}
-
-// --- Service Worker update helpers -------------------------------------
-async function registerServiceWorker() {
-  if (!('serviceWorker' in navigator)) return;
-  try {
-    // Register (safe to call even if index.html already registered)
-    swRegistration = await navigator.serviceWorker.register('sw.js');
-
-    // If there's a waiting worker, show update button
-    if (swRegistration.waiting) showUpdateAvailable();
-
-    // Listen for new service worker being installed
-    swRegistration.addEventListener('updatefound', () => {
-      const installing = swRegistration.installing;
-      installing && installing.addEventListener('statechange', () => {
-        if (installing.state === 'installed') {
-          if (navigator.serviceWorker.controller) showUpdateAvailable();
-        }
-      });
-    });
-
-    // When the controlling service worker changes, reload to apply
-    navigator.serviceWorker.addEventListener('controllerchange', () => {
-      showToast('Update installed — reloading');
-      window.location.reload();
-    });
-
-    // Wire update button
-    const updateBtn = document.getElementById('updateButton');
-    if (updateBtn) updateBtn.addEventListener('click', onUpdateClicked);
-  } catch (err) {
-    console.warn('ServiceWorker registration failed:', err);
-  }
-}
-
-function showUpdateAvailable() {
-  const btn = document.getElementById('updateButton');
-  if (btn) btn.style.display = 'inline-flex';
-}
-
-async function onUpdateClicked() {
-  const btn = document.getElementById('updateButton');
-  if (btn) { btn.disabled = true; }
-  try {
-    const reg = swRegistration || await navigator.serviceWorker.getRegistration();
-    if (!reg) { showToast('No service worker available'); if (btn) btn.disabled=false; return; }
-    // Ask SW to check for updates
-    await reg.update();
-    // If there's a waiting worker, message it to skip waiting and become active
-    if (reg.waiting) {
-      reg.waiting.postMessage({ type: 'SKIP_WAITING' });
-      showToast('Applying update...');
-    } else {
-      showToast('No update available');
-      if (btn) btn.disabled = false;
-    }
-  } catch (err) {
-    console.warn('Update failed', err);
-    showToast('Update failed');
-    if (btn) btn.disabled = false;
-  }
-}
-
-// --- Change log and CSV -----------------------------------------------
 const LOG_KEY = 'jdl-inventory-log';
 const loadLog = () => {
   try { return JSON.parse(localStorage.getItem(LOG_KEY) || '[]'); } catch { return []; }
 };
 const saveLog = (log) => localStorage.setItem(LOG_KEY, JSON.stringify(log));
+
 function logChange(action, item) {
+  if (!item) return;
   try {
     const log = loadLog();
     log.unshift({ ts: Date.now(), action, id: item.id, name: item.name, qty: item.quantity });
-    saveLog(log.slice(0, 200));
+    saveLog(log.slice(0,200));
     renderChangeLog();
-  } catch (e) { /* ignore */ }
-}
-function renderChangeLog() {
-  const container = document.getElementById('changeLog');
-  if (!container) return;
-  const log = loadLog();
-  container.innerHTML = log.slice(0,50).map(entry => `<div style="padding:6px 0;border-bottom:1px solid #eee;font-size:0.95rem;"><strong>${entry.action}</strong> — ${entry.name} <span style="color:#666;">(${entry.qty})</span><div style="color:#888;font-size:0.85rem;">${new Date(entry.ts).toLocaleString()}</div></div>`).join('');
+  } catch {}
 }
 
 function exportCsv() {
-  const rows = [['name','quantity','threshold','notes','updatedAt']];
+  const rows = [['name','sku','category','quantity','threshold','notes','updatedAt']];
   for (const it of items) {
-    if (it.deleted) continue; // skip tombstoned items
-    rows.push([it.name, it.quantity, it.threshold, it.notes || '', it.updatedAt || '']);
+    if (it.deleted) continue;
+    rows.push([it.name, it.sku || '', it.category || '', it.quantity, it.threshold, it.notes || '', it.updatedAt || '']);
   }
   const csv = rows.map(r => r.map(v => '"' + String(v).replace(/"/g,'""') + '"').join(',')).join('\n');
   const blob = new Blob([csv], { type: 'text/csv' });
@@ -786,35 +576,22 @@ function exportCsv() {
   a.href = url; a.download = 'inventory.csv'; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
 }
 
-function bindCsvHandlers() {
-  const exportBtn = document.getElementById('exportCsv');
-  const importBtn = document.getElementById('importBtn');
-  const importFile = document.getElementById('importFile');
-  if (exportBtn) exportBtn.addEventListener('click', exportCsv);
-  if (importBtn && importFile) importBtn.addEventListener('click', () => importFile.click());
-  if (importFile) importFile.addEventListener('change', async (e) => {
-    const f = e.target.files && e.target.files[0];
-    if (!f) return;
-    const text = await f.text();
-    parseAndImportCsv(text);
-    importFile.value = '';
-  });
-}
-
 function parseAndImportCsv(text) {
   const lines = text.split(/\r?\n/).filter(Boolean);
   if (!lines.length) return;
   const headers = lines[0].split(/,|\t/).map(h => h.replace(/"/g,'').trim().toLowerCase());
-  const idx = (name) => headers.indexOf(name);
+  const idx = (name) => headers.indexOf(name.toLowerCase());
   const newItems = [];
   for (let i=1;i<lines.length;i++){
     const cols = lines[i].split(/,(?=(?:[^"]*"[^"]*")*[^"]*$)/).map(c=>c.trim().replace(/^"|"$/g,''));
     if (!cols.length) continue;
     const name = cols[idx('name')] || cols[0];
-    const quantity = Number(cols[idx('quantity')]||cols[1]||0);
-    const threshold = Number(cols[idx('threshold')]||cols[2]||0);
+    const quantity = Number(cols[idx('quantity')]||cols[3]||0);
+    const threshold = Number(cols[idx('threshold')]||cols[4]||0);
+    const sku = cols[idx('sku')] || '';
+    const category = cols[idx('category')] || '';
     const notes = cols[idx('notes')] || '';
-    newItems.push({ id: crypto.randomUUID(), name: name.trim(), quantity, threshold, notes, updatedAt: Date.now() });
+    newItems.push({ id: createId(), name: name.trim(), sku: sku.trim(), category: category.trim(), quantity, threshold, notes, updatedAt: Date.now() });
   }
   if (newItems.length) {
     items = newItems.concat(items);
@@ -824,4 +601,64 @@ function parseAndImportCsv(text) {
   }
 }
 
-startup();
+function bindCsvHandlers() {
+  const exportBtn = document.getElementById('exportCsv');
+  const importBtn = document.getElementById('importBtn');
+  const importFile = document.getElementById('importFile');
+  if (exportBtn) exportBtn.addEventListener('click', exportCsv);
+  if (importBtn && importFile) importBtn.addEventListener('click', () => importFile.click());
+  if (importFile) importFile.addEventListener('change', async (event) => {
+    const file = event.target.files && event.target.files[0];
+    if (!file) return;
+    parseAndImportCsv(await file.text());
+    event.target.value = '';
+  });
+}
+
+async function init() {
+  if (storeName) storeName.textContent = 'Retail Store Inventory';
+  if (onlineStatus) {
+    onlineStatus.textContent = navigator.onLine ? 'Online' : 'Offline';
+    onlineStatus.classList.add(navigator.onLine ? 'online' : 'offline');
+  }
+  loadItems();
+  loadAdminState();
+  updateAuthButtonVisibility();
+  renderInventory();
+  renderChangeLog();
+  bindCsvHandlers();
+}
+
+window.addEventListener('online', () => {
+  if (onlineStatus) {
+    onlineStatus.textContent = 'Online';
+    onlineStatus.classList.remove('offline');
+    onlineStatus.classList.add('online');
+  }
+  showToast('Back online');
+});
+
+window.addEventListener('offline', () => {
+  if (onlineStatus) {
+    onlineStatus.textContent = 'Offline';
+    onlineStatus.classList.remove('online');
+    onlineStatus.classList.add('offline');
+  }
+  showToast('App is now offline');
+});
+
+window.addEventListener('beforeinstallprompt', (event) => {
+  event.preventDefault();
+  deferredPrompt = event;
+  if (installButton) installButton.hidden = false;
+});
+
+if (installButton) installButton.addEventListener('click', async () => {
+  if (!deferredPrompt) return;
+  deferredPrompt.prompt();
+  await deferredPrompt.userChoice;
+  deferredPrompt = null;
+  installButton.hidden = true;
+});
+
+init();
