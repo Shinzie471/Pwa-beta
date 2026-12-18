@@ -22,106 +22,99 @@
   <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
 </head>
 <body>
-  <header style="position:relative;">
-    <div>
-      <h1>JDL Store Inventory Tracker</h1>
-      <p>Keep your store stocked with a fast installable PWA built for retail managers.</p>
-      <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:8px;align-items:center;">
-        <button id="installButton">Install inventory app</button>
-        <button id="updateButton" style="display:none;">Update App</button>
-        <span id="remoteBadge" class="status-pill" style="display:none;background:#fffbeb;color:#92400e;">New remote</span>
-        <button id="authBtn" style="position:absolute;top:16px;right:16px;background:#ef4444;color:white;border-radius:12px;padding:10px 14px;border:none;">Sign out</button>
-        <button id="adminLoginBtn">Admin login</button>
-        <button id="viewToggleBtn" style="display:none;">View only: Off</button>
-        <span id="userDisplay" style="color:white;margin-left:6px;"></span>
-        <span id="syncStatus" class="status-pill" style="background:rgba(255,255,255,0.15);color:white;">Sync: local</span>
-        <a id="buyListBtn" href="buy.html" style="display:inline-flex;background:#10b981;color:white;border-radius:12px;padding:8px 12px;text-decoration:none;margin-left:6px;">To buy</a>
-      </div>
+  <aside class="sidebar" aria-label="Primary navigation">
+    <div class="brand"><span class="brand-mark">J</span><div><strong>JDL</strong><small>Inventory</small></div></div>
+    <nav class="nav-list">
+      <a class="nav-item active" href="index.html" aria-current="page"><span>▦</span> Overview</a>
+      <a class="nav-item" href="buy.html"><span>✓</span> Restock</a>
+    </nav>
+    <div class="sidebar-foot">
+      <div class="sync-block"><span id="syncStatus" class="status-dot">Sync: local</span><small id="userDisplay">Signed in</small></div>
+      <button id="authBtn" class="text-button" type="button">Sign out</button>
     </div>
-  </header>
-  <main>
-    <div class="panel status-bar">
+  </aside>
+
+  <div class="app-shell">
+    <header class="topbar">
       <div>
-        <strong id="storeName">Retail Store Inventory</strong>
-        <p>Track low-stock items, search inventory, and add new products for restock alerts.</p>
-        <p id="configWarning" style="color:#f59e0b;margin-top:6px;display:none;font-size:0.95rem;">Firebase is not configured; sync will remain local until you update <code>sync-config.json</code>.</p>
+        <p class="eyebrow">Operations workspace</p>
+        <h1 id="storeName">Retail Store Inventory</h1>
       </div>
-      <span id="onlineStatus" class="status-pill"></span>
-    </div>
+      <div class="topbar-actions">
+        <span id="onlineStatus" class="status-pill"></span>
+        <button id="installButton" type="button" class="secondary-button" hidden>Install app</button>
+        <button id="updateButton" type="button" class="secondary-button" hidden>Update app</button>
+        <span id="remoteBadge" class="status-pill warning" hidden>New remote</span>
+        <button id="adminLoginBtn" type="button" class="secondary-button">Admin login</button>
+        <button id="viewToggleBtn" type="button" class="secondary-button" hidden>View only: Off</button>
+      </div>
+    </header>
 
-    <section class="panel grid stats">
-      <div class="stat">
-        <strong id="totalItems">0</strong>
-        Total items
-      </div>
-      <div class="stat">
-        <strong id="lowStockTotal">0</strong>
-        Low stock
-      </div>
-      <div class="stat">
-        <strong>Offline-ready</strong>
-        Works without a network connection
-      </div>
-    </section>
+    <main class="workspace">
+      <p id="configWarning" class="config-warning" hidden>Firebase is not configured. Changes are saved locally until cloud sync is configured.</p>
 
-    <section class="panel">
-      <div class="status-bar">
-        <h2>Manage inventory</h2>
-        <label>
-          <input id="lowStockFilter" type="checkbox">
-          Show only low-stock items
-        </label>
-      </div>
-      <div class="csv-actions">
-        <button id="exportCsv">Export CSV</button>
-        <label style="display:inline-flex;align-items:center;gap:8px;">
-          <input id="importFile" type="file" accept="text/csv">
-          <button id="importBtn" type="button">Import CSV</button>
-        </label>
-      </div>
-      <div id="searchRow">
-        <input id="searchInput" type="search" placeholder="Search inventory by item name...">
-      </div>
-      <div id="inventoryTable">
-        <table>
-          <thead>
-            <tr>
-              <th>Item</th>
-              <th>Quantity</th>
-              <th>Threshold</th>
-              <th>Updated</th>
-              <th>Status</th>
-              <th>Actions</th>
-            </tr>
-          </thead>
-          <tbody id="inventoryBody"></tbody>
-        </table>
-      </div>
-    </section>
+      <section class="metric-grid" aria-label="Inventory summary">
+        <article class="metric-card"><span class="metric-icon blue">▦</span><div><p>Total SKUs</p><strong id="totalItems">0</strong><small>Active inventory</small></div></article>
+        <article class="metric-card"><span class="metric-icon amber">!</span><div><p>Low stock</p><strong id="lowStockTotal">0</strong><small>Needs attention</small></div></article>
+        <article class="metric-card"><span class="metric-icon green">✓</span><div><p>System status</p><strong id="systemStatus">Offline ready</strong><small>Local data protected</small></div></article>
+      </section>
 
-    <section class="panel">
-      <h2>Change Log</h2>
-      <div id="changeLog" style="max-height:240px;overflow:auto;padding-top:8px;"></div>
-    </section>
+      <section class="panel inventory-panel">
+        <div class="panel-heading">
+          <div><p class="section-kicker">Inventory</p><h2>Product register</h2></div>
+          <div class="toolbar">
+            <label class="filter-toggle"><input id="lowStockFilter" type="checkbox"><span>Low stock only</span></label>
+            <button id="exportCsv" type="button" class="secondary-button">Export CSV</button>
+            <input id="importFile" type="file" accept="text/csv,.csv">
+            <button id="importBtn" type="button" class="secondary-button">Import</button>
+          </div>
+        </div>
 
-    <section class="panel">
-      <h2>Add new product</h2>
-      <form id="addItemForm" class="form-grid">
-        <input id="itemName" name="itemName" type="text" placeholder="Item name" required>
-        <input id="itemQuantity" name="itemQuantity" type="number" min="0" value="0" placeholder="Quantity" required>
-        <input id="itemThreshold" name="itemThreshold" type="number" min="0" value="1" placeholder="Low stock threshold" required>
-        <button type="submit">Add item</button>
-      </form>
-    </section>
-  </main>
+        <div class="table-controls">
+          <label class="search-field"><span aria-hidden="true">⌕</span><input id="searchInput" type="search" placeholder="Search name or SKU"></label>
+          <label class="sort-field">Sort
+            <select id="sortSelect">
+              <option value="name">Name</option>
+              <option value="quantity">Quantity</option>
+              <option value="updated">Recently updated</option>
+            </select>
+          </label>
+        </div>
+
+        <div id="inventoryTable" class="inventory-table">
+          <table>
+            <thead><tr><th>Product</th><th>Stock</th><th>Reorder point</th><th>Status</th><th>Updated</th><th class="actions-col">Actions</th></tr></thead>
+            <tbody id="inventoryBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <div class="bottom-grid">
+        <section class="panel add-panel">
+          <div class="panel-heading compact"><div><p class="section-kicker">New stock</p><h2>Add product</h2></div></div>
+          <form id="addItemForm" class="form-grid">
+            <label>Product name<input id="itemName" name="itemName" type="text" placeholder="e.g. Cotton T-shirt" required></label>
+            <label>SKU <span>(optional)</span><input id="itemSku" name="itemSku" type="text" placeholder="SKU-0001"></label>
+            <label>Quantity<input id="itemQuantity" name="itemQuantity" type="number" min="0" value="0" required></label>
+            <label>Reorder point<input id="itemThreshold" name="itemThreshold" type="number" min="0" value="5" required></label>
+            <label class="full-field">Category<input id="itemCategory" name="itemCategory" type="text" placeholder="e.g. Apparel"></label>
+            <button type="submit" class="primary-button full-field"><span>＋</span> Add to inventory</button>
+          </form>
+        </section>
+
+        <section class="panel log-panel">
+          <div class="panel-heading compact"><div><p class="section-kicker">Audit trail</p><h2>Change log</h2></div></div>
+          <div id="changeLog" class="change-log"></div>
+        </section>
+      </div>
+    </main>
+  </div>
 
   <div id="toast" class="toast" aria-live="polite"></div>
   <script src="app.js"></script>
   <script>
     if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('sw.js')
-        .then(() => console.log('Service Worker Registered Successfully'))
-        .catch((err) => console.log('Service Worker Registration Failed:', err));
+      navigator.serviceWorker.register('sw.js').catch(() => {});
     }
   </script>
 </body>
