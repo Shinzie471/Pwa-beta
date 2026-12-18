@@ -32,20 +32,22 @@
     function isSignedIn() {
       try { return !!localStorage.getItem('jdl-user') || localStorage.getItem('jdl-admin') === 'true'; } catch(e) { return false; }
     }
+    function escapeHtml(v){ return String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":"&#39;"}[c])); }
     function render() {
-      if (!isSignedIn()) {
-        window.location.href = 'login.html';
-        return;
-      }
+      if (!isSignedIn()) { window.location.href = 'login.html'; return; }
       const raw = localStorage.getItem(STORAGE_KEY);
       let items = [];
       try { items = JSON.parse(raw) || []; } catch(e) { items = []; }
-      const low = items.filter(i => Number(i.quantity) < 10);
-      const ok = items.filter(i => Number(i.quantity) >= 10);
+      items = items.filter(i => !i.deleted);
+      const low = items.filter(i => Number(i.quantity) <= Number(i.threshold ?? 0));
+      const ok = items.filter(i => Number(i.quantity) > Number(i.threshold ?? 0));
       const lowList = document.getElementById('lowList');
       const okList = document.getElementById('okList');
-      lowList.innerHTML = low.length ? low.map(it => `<div style="padding:6px 0;border-bottom:1px solid #eee;"><strong>${it.name}</strong> — ${formatCount(it.quantity)}</div>`).join('') : '(none)';
-      okList.innerHTML = ok.length ? ok.map(it => `<div style="padding:6px 0;border-bottom:1px solid #eee;"><strong>${it.name}</strong> — ${formatCount(it.quantity)}</div>`).join('') : '(none)';
+      lowList.innerHTML = low.length ? low.sort((a,b)=>a.quantity-b.quantity).map(it => {
+        const shortage = Math.max(0, Number(it.threshold || 0) - Number(it.quantity || 0) + 1);
+        return `<div style="display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid #eee;"><div><strong>${escapeHtml(it.name)}</strong><small style="display:block;color:#888">${escapeHtml(it.sku || 'No SKU')} · ${escapeHtml(it.category || 'Uncategorized')}</small></div><div style="text-align:right"><strong>${formatCount(it.quantity)}</strong><small style="display:block;color:#a15c00">Reorder ${formatCount(shortage)}</small></div></div>`;
+      }).join('') : '(none)';
+      okList.innerHTML = ok.length ? ok.map(it => `<div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid #eee;"><strong>${escapeHtml(it.name)}</strong><span>${formatCount(it.quantity)} in stock</span></div>`).join('') : '(none)';
     }
     window.addEventListener('storage', (e)=>{ if (e.key === STORAGE_KEY) render(); });
     window.addEventListener('load', render);
